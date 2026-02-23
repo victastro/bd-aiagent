@@ -1,5 +1,6 @@
 from os import path
 from config import FILE_MAX_CHARS
+from google.genai import types
 
 def get_file_content(working_directory, file_path):
     working_dir_abs = path.abspath(working_directory)
@@ -17,3 +18,18 @@ def get_file_content(working_directory, file_path):
         return content
     except:
         return f'Error: Failed to read contents of: "{file_path}"'
+    
+schema_get_file_content = types.FunctionDeclaration(
+    name="get_file_content",
+    description=f"Gets the content of a file by path relative to the working directory. The content is limited to at most {FILE_MAX_CHARS} characters, and if that limit is reach a message about it being truncated will be added.",
+    parameters=types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "file_path": types.Schema(
+                type=types.Type.STRING,
+                description="Path of the file to get content from, relative to the working directory",
+            ),
+        },
+        required=["file_path"]        
+    ),
+)

@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from prompts import system_prompt
+from call_function import available_functions, call_function
 
 load_dotenv()
 api_key = os.environ.get("GEMINI_API_KEY")
@@ -24,8 +25,8 @@ def main():
         model=DEFAULT_MODEL,
         contents=messages,
         config=types.GenerateContentConfig(
-            system_instruction=system_prompt, 
-            temperature=0
+            tools=[available_functions],
+            system_instruction=system_prompt
         ),
     )
     if response.usage_metadata == None:
@@ -39,6 +40,26 @@ Response tokens: {response_tokens}"""
         print(usage_data)
         print("Response:")
     print(response.text)
+    if response.function_calls == None:
+        return
+    function_results = []
+    for fc in response.function_calls:
+        result = call_function(fc, args.verbose)
+        print(result)
+        if result.parts is None:
+            raise Exception("No parts in result")
+        fr = result.parts[0].function_response
+        if fr is None:
+            raise Exception("No function response")
+        if fr.response is None:
+            raise Exception("No response in function response")
+        function_results.append(result.parts[0])
+        if args.verbose:
+            print(f"-> {fr.response}")
+        
+        
+
+
 
 if __name__ == "__main__":
     main()
