@@ -14,13 +14,9 @@ parser.add_argument("user_prompt", type=str, help="User prompt")
 parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
 args = parser.parse_args()
 
-def main():
-    if api_key == None:
-        raise RuntimeError("GEMINI_API_KEY env variable not set")
-    client = genai.Client(api_key=api_key)
-    user_prompt = args.user_prompt
-    messages = [types.Content(role="user", parts=[types.Part(text=args.user_prompt)])]
-    #"Why is Boot.dev such a great place to learn backend development? Use one paragraph maximum."
+
+
+def get_model_response(client, messages, verbose=False):
     response = client.models.generate_content(
         model=DEFAULT_MODEL,
         contents=messages,
@@ -36,16 +32,15 @@ def main():
     usage_data = f"""Prompt tokens: {prompt_tokens}
 Response tokens: {response_tokens}"""
     if args.verbose:
-        print(f"User prompt: {user_prompt}")
         print(usage_data)
-        print("Response:")
-    print(response.text)
+    if response.candidates:
+        for c in response.candidates:
+            messages.append(c.content)
     if response.function_calls == None:
-        return
+        return response, messages, True
     function_results = []
     for fc in response.function_calls:
         result = call_function(fc, args.verbose)
-        print(result)
         if result.parts is None:
             raise Exception("No parts in result")
         fr = result.parts[0].function_response
@@ -56,10 +51,29 @@ Response tokens: {response_tokens}"""
         function_results.append(result.parts[0])
         if args.verbose:
             print(f"-> {fr.response}")
-        
-        
+    if len(function_results) > 0:
+        messages.append(types.Content(role="user", parts=function_results))
+    return response, messages, False
 
 
+def main():
+    if api_key == None:
+        raise RuntimeError("GEMINI_API_KEY env variable not set")
+    client = genai.Client(api_key=api_key)
+    user_prompt = args.user_prompt
+    if args.verbose:
+        print(f"User prompt: {user_prompt}")    
+    messages = [types.Content(role="user", parts=[types.Part(text=args.user_prompt)])]
+    
+    for _ in range(20):    
+        response, messages, done = get_model_response(client, messages, args.verbose)
+        if done:
+            if args.verbose:
+                print("Final response:")
+            print(response.text)
+            exit(0)
+    print("No response generated withing limit.")
+    exit(1)
 
 if __name__ == "__main__":
     main()

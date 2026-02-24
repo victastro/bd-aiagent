@@ -24,7 +24,7 @@ def call_function(function_call, verbose=False):
     if verbose:
         print(f"Calling function: {function_call.name}({function_call.args})")
     else:
-        print(f"Calling function: {function_call.name}")
+        print(f"- Calling function: {function_call.name}")
     function_name = function_call.name or ""
     if not function_name in function_map:
         return types.Content(
